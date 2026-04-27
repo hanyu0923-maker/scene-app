@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with style preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "styleMoods": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "PhotoSpot": {
+      "title": "Photo Spot",
+      "description": "A specific location for taking photos",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "area": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "styleMoods": { "type": "array", "items": { "type": "string" } },
+        "imageUrl": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "area", "location"]
+    },
+    "OOTD": {
+      "title": "OOTD",
+      "description": "User uploaded Outfit Of The Day for analysis",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "analysis": {
+          "type": "object",
+          "properties": {
+            "mood": { "type": "string" },
+            "items": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "recommendedSpots": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "imageUrl"]
+    },
+    "SavedSpot": {
+      "title": "Saved Spot",
+      "description": "User's saved photo spots",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "spotId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "spotId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Main user records"
+    },
+    "/photoSpots/{spotId}": {
+      "schema": "PhotoSpot",
+      "description": "Global database of photospots"
+    },
+    "/ootds/{ootdId}": {
+      "schema": "OOTD",
+      "description": "User OOTD uploads and AI analysis"
+    },
+    "/users/{userId}/savedSpots/{saveId}": {
+      "schema": "SavedSpot",
+      "description": "User personal collection of saved spots"
+    }
+  }
+}

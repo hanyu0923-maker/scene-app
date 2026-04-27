@@ -1,0 +1,13 @@
+{
+  "name": "SCENE",
+  "description": "AI-powered photo spot discovery and fashion-based recommendation platform.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "AI Vision Analysis",
+    "Location Services",
+    "Community Sharing"
+  ]
+}

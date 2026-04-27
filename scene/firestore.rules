@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- User Rules ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 256 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+             (!('styleMoods' in data) || (data.styleMoods is list && data.styleMoods.size() <= 20)) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false; // Users shouldn't list all other users
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().uid == userId;
+      allow update: if isOwner(userId) && isValidUser(incoming()) &&
+                    incoming().uid == existing().uid &&
+                    incoming().email == existing().email &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'styleMoods']);
+    }
+
+    // --- PhotoSpot Rules (Publicly readable, admin or creator writeable) ---
+    function isValidPhotoSpot(data) {
+      return data.keys().hasAll(['name', 'area', 'location']) &&
+             data.name is string && data.name.size() <= 200 &&
+             data.area is string && data.area.size() <= 100 &&
+             data.location is map && data.location.lat is number && data.location.lng is number &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 20)) &&
+             (!('styleMoods' in data) || (data.styleMoods is list && data.styleMoods.size() <= 20)) &&
+             (!('createdBy' in data) || (data.createdBy is string)) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    match /photoSpots/{spotId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidPhotoSpot(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isSignedIn() && (existing().createdBy == request.auth.uid) && 
+                    isValidPhotoSpot(incoming()) &&
+                    incoming().createdBy == existing().createdBy &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'area', 'location', 'tags', 'styleMoods', 'imageUrl']);
+      allow delete: if isSignedIn() && (existing().createdBy == request.auth.uid);
+    }
+
+    // --- OOTD Rules (Private documents) ---
+    function isValidOOTD(data) {
+      return data.keys().hasAll(['userId', 'imageUrl']) &&
+             data.userId == request.auth.uid &&
+             data.imageUrl is string && data.imageUrl.size() <= 500 &&
+             (!('analysis' in data) || (data.analysis is map)) &&
+             (!('recommendedSpots' in data) || (data.recommendedSpots is list)) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    match /ootds/{ootdId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidOOTD(incoming());
+      allow update: if false; // OOTDs are generally immutable once uploaded and analyzed
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // --- SavedSpot Rules (Subcollection under users) ---
+    function isValidSavedSpot(data) {
+      return data.keys().hasAll(['userId', 'spotId']) &&
+             data.userId == request.auth.uid &&
+             data.spotId is string &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    match /users/{userId}/savedSpots/{saveId} {
+      allow read, write: if isOwner(userId) && (request.method != 'create' || isValidSavedSpot(incoming())) && (request.method != 'update' || isValidSavedSpot(incoming()));
+    }
+  }
+}
